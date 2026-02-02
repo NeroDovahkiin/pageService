@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Auxilio Mecánico - Pro Tracking</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap');
+        
+        * { box-sizing: border-box; }
+        
+        body { 
+            font-family: 'Outfit', system-ui, sans-serif; 
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            margin: 0; 
+            overflow: hidden;
+            color: #0f172a;
+        }
+        
+        #map { 
+            height: 100vh; 
+            width: 100%; 
+            position: absolute; 
+            top: 0; 
+            z-index: 0;
+            filter: saturate(1.2) contrast(1.05) brightness(1.02);
+        }
+        
+        .leaflet-routing-container { display: none !important; }
+        
+        .ui-container { 
+            position: relative; 
+            z-index: 1000; 
+            height: 100vh; 
+            display: flex; 
+            flex-direction: column; 
+            justify-content: space-between; 
+            padding: 20px 20px 0 20px; 
+            pointer-events: none;
+        }
+        
+        .interactive { pointer-events: auto; }
+        
+        .glass-panel { 
+            background: rgba(255, 255, 255, 0.55);
+            backdrop-filter: blur(40px) saturate(1.8);
+            border: 2px solid rgba(255, 255, 255, 0.4);
+            box-shadow: 
+                0 20px 60px rgba(0, 0, 0, 0.18),
+                0 8px 24px rgba(0, 0, 0, 0.12),
+                inset 0 1px 0 rgba(255, 255, 255, 0.9);
+        }
+        
+        .status-badge {
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .status-badge::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: linear-gradient(45deg, transparent, rgba(255,255,255,0.3), transparent);
+            animation: shimmer 3s infinite;
+        }
+        
+        @keyframes shimmer {
+            0% { transform: translateX(-100%) translateY(-100%) rotate(45deg); }
+            100% { transform: translateX(100%) translateY(100%) rotate(45deg); }
+        }
+        
+        @keyframes pulse-ring {
+            0%, 100% { 
+                transform: scale(1);
+                opacity: 1;
+            }
+            50% { 
+                transform: scale(1.1);
+                opacity: 0.8;
+            }
+        }
+        
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        
+        @keyframes slideIn {
+            from { 
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to { 
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        @keyframes slideUp {
+            from { 
+                transform: translateY(100%);
+            }
+            to { 
+                transform: translateY(0);
+            }
+        }
+        
+        .animate-slide-in {
+            animation: slideIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        
+        .event-item {
+            opacity: 0;
+            animation: slideIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        
+        #event-log::-webkit-scrollbar { width: 6px; }
+        #event-log::-webkit-scrollbar-track { 
+            background: #f1f5f9; 
+            border-radius: 10px;
+            margin: 8px 0;
+        }
+        #event-log::-webkit-scrollbar-thumb { 
+            background: linear-gradient(180deg, #cbd5e1, #94a3b8);
+            border-radius: 10px;
+            border: 2px solid #f1f5f9;
+        }
+        #event-log::-webkit-scrollbar-thumb:hover { 
+            background: linear-gradient(180deg, #94a3b8, #64748b);
+        }
+        
+        .mono { font-family: 'JetBrains Mono', monospace; }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .btn-primary::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.2);
+            transform: translate(-50%, -50%);
+            transition: width 0.6s, height 0.6s;
+        }
+        
+        .btn-primary:active::before {
+            width: 300px;
+            height: 300px;
+        }
+        
+        .btn-primary:active {
+            transform: scale(0.96);
+        }
+        
+        .unit-badge {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            box-shadow: 
+                0 4px 12px rgba(15, 23, 42, 0.3),
+                inset 0 1px 0 rgba(255, 255, 255, 0.1);
+        }
+        
+        .driver-card {
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        
+        .phone-btn {
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            box-shadow: 
+                0 8px 20px rgba(37, 99, 235, 0.3),
+                0 2px 8px rgba(37, 99, 235, 0.2),
+                inset 0 1px 0 rgba(255, 255, 255, 0.2);
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        
+        .phone-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 
+                0 12px 28px rgba(37, 99, 235, 0.35),
+                0 4px 12px rgba(37, 99, 235, 0.25),
+                inset 0 1px 0 rgba(255, 255, 255, 0.3);
+        }
+        
+        .phone-btn:active {
+            transform: scale(0.92);
+        }
+        
+        .timeline-dot {
+            transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        
+        .timeline-dot.active {
+            animation: pulse-ring 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        
+        .gradient-text {
+            background: linear-gradient(135deg, #0f172a 0%, #3b82f6 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .header-glow {
+            box-shadow: 
+                0 20px 60px rgba(0, 0, 0, 0.12),
+                0 8px 24px rgba(0, 0, 0, 0.08),
+                0 0 0 1px rgba(255, 255, 255, 0.1),
+                inset 0 1px 0 rgba(255, 255, 255, 0.6);
+            user-select: none;
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+        }
+
+        /* Bottom Drawer/Sheet Styles */
+        .bottom-drawer {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            z-index: 2000;
+            pointer-events: auto;
+            max-height: 200px;
+            transition: max-height 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            animation: slideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.3s backwards;
+            user-select: none;
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+        }
+        
+        .bottom-drawer.expanded {
+            max-height: 90vh;
+        }
+        
+        .drawer-handle {
+            width: 48px;
+            height: 5px;
+            background: rgba(148, 163, 184, 0.4);
+            border-radius: 10px;
+            margin: 0 auto 16px;
+            cursor: grab;
+            transition: all 0.3s;
+        }
+        
+        .drawer-handle:active {
+            cursor: grabbing;
+            background: rgba(148, 163, 184, 0.6);
+        }
+        
+        .drawer-content {
+            max-height: 0;
+            overflow: hidden;
+            opacity: 0;
+            transition: max-height 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease;
+        }
+        
+        .bottom-drawer.expanded .drawer-content {
+            max-height: 70vh;
+            opacity: 1;
+            overflow-y: auto;
+        }
+
+        /* Timeline styles */
+        .timeline-container {
+            position: relative;
+            padding-left: 40px;
+        }
+        
+        .timeline-line {
+            position: absolute;
+            left: 16px;
+            top: 0;
+            bottom: 0;
+            width: 3px;
+            background: linear-gradient(180deg, #cbd5e1 0%, #e2e8f0 50%, #cbd5e1 100%);
+            border-radius: 3px;
+        }
+        
+        .timeline-event {
+            position: relative;
+            padding-left: 0;
+            margin-bottom: 20px;
+        }
+        
+        .timeline-event:last-child {
+            margin-bottom: 0;
+        }
+        
+        .timeline-dot-wrapper {
+            position: absolute;
+            left: -32px;
+            top: 6px;
+            background: white;
+            border-radius: 50%;
+            padding: 2px;
+        }
+        
+        .expand-indicator {
+            transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        
+        .bottom-drawer.expanded .expand-indicator {
+            transform: rotate(180deg);
+        }
+        
+        /* Center View Button */
+        .center-btn {
+            position: fixed;
+            right: 12px;
+            bottom: 240px;
+            z-index: 2500;
+            width: 48px;
+            height: 48px;
+            background: rgba(255, 255, 255, 0.55);
+            backdrop-filter: blur(40px) saturate(1.8);
+            border: 2px solid rgba(255, 255, 255, 0.4);
+            box-shadow: 
+                0 8px 24px rgba(0, 0, 0, 0.15),
+                0 4px 12px rgba(0, 0, 0, 0.1),
+                inset 0 1px 0 rgba(255, 255, 255, 0.8);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: bottom 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            pointer-events: auto;
+            animation: slideIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.4s backwards;
+        }
+        
+        @media (min-width: 640px) {
+            .center-btn {
+                right: 20px;
+                width: 56px;
+                height: 56px;
+            }
+        }
+        
+        .center-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 
+                0 12px 32px rgba(0, 0, 0, 0.18),
+                0 6px 16px rgba(0, 0, 0, 0.12),
+                inset 0 1px 0 rgba(255, 255, 255, 0.9);
+        }
+        
+        .center-btn:active {
+            transform: scale(0.95);
+        }
+        
+        .center-btn .icon-wrapper {
+            color: #3b82f6;
+            transition: transform 0.3s ease;
+        }
+        
+        .center-btn:hover .icon-wrapper {
+            transform: rotate(90deg);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="map"></div>
+
+    <div class="ui-container">
+        <header class="interactive glass-panel rounded-[32px] p-4 sm:p-6 mt-2 transition-all duration-500 header-glow animate-slide-in" style="max-width: 100%; width: 100%;">
+            <div class="flex flex-col gap-3">
+                <div class="flex items-center gap-3">
+                    <span class="relative flex h-3 w-3 shrink-0">
+                        <span id="ping" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-500 opacity-75"></span>
+                        <span id="dot" class="relative inline-flex rounded-full h-3 w-3 bg-blue-600 shadow-lg shadow-blue-600/50"></span>
+                    </span>
+                    <div class="status-badge inline-block">
+                        <p id="status-label" class="text-[10px] font-black text-blue-600 uppercase tracking-[0.15em] mono">Iniciando</p>
+                    </div>
+                </div>
+                <h1 id="eta-text" class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight leading-tight gradient-text" style="animation: slideIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.1s backwards; padding-bottom: 2px;">
+                    Preparando...
+                </h1>
+                <p id="eta-subtext" class="text-xs sm:text-sm font-semibold text-slate-500 tracking-tight leading-relaxed" style="animation: slideIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.2s backwards;">
+                    Conectando con unidad
+                </p>
+            </div>
+        </header>
+    </div>
+
+    <!-- Bottom Drawer -->
+    <div id="drawer" class="bottom-drawer glass-panel" style="border-radius: 40px 40px 0 0; padding: 16px 20px 24px;">
+        
+        <!-- Drag Handle -->
+        <div id="drag-handle" class="drawer-handle"></div>
+        
+        <!-- Driver Info (Always Visible) -->
+        <div class="driver-card flex items-center gap-3 sm:gap-5 mb-4">
+            <div class="relative shrink-0">
+                <div class="absolute inset-0 bg-gradient-to-br from-blue-500 to-blue-600 rounded-[26px] blur-lg opacity-30"></div>
+                <img src="https://i.pravatar.cc/150?img=52" class="relative w-16 h-16 sm:w-20 sm:h-20 rounded-[26px] object-cover border-3 border-white shadow-xl ring-4 ring-blue-50">
+                <div class="absolute -bottom-1 -right-1 bg-emerald-500 w-5 h-5 sm:w-6 sm:h-6 rounded-full border-[3px] border-white shadow-lg">
+                    <div class="w-full h-full rounded-full bg-emerald-400 animate-ping opacity-75"></div>
+                </div>
+            </div>
+            <div class="flex-1 min-w-0">
+                <h3 class="text-slate-900 font-black text-lg sm:text-2xl leading-none mb-1.5 tracking-tight truncate">Carlos Gomez</h3>
+                <p class="text-slate-500 text-[10px] sm:text-xs font-bold uppercase tracking-wide flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                    <span class="inline-block w-1 h-1 rounded-full bg-slate-400 shrink-0"></span>
+                    <span class="truncate">Mercedes Benz Accelo</span>
+                    <span class="inline-block w-1 h-1 rounded-full bg-slate-400 shrink-0"></span>
+                    <span class="mono">STP-1234</span>
+                </p>
+            </div>
+            <a href="tel:*" class="phone-btn w-12 h-12 sm:w-16 sm:h-16 rounded-[18px] sm:rounded-[22px] flex items-center justify-center text-white shrink-0">
+                <i data-lucide="phone" class="w-5 h-5 sm:w-7 sm:h-7 fill-current"></i>
+            </a>
+        </div>
+
+        <!-- Expand Indicator -->
+        <div id="expand-indicator" class="flex items-center justify-center gap-2 mb-4 text-slate-400 text-xs font-semibold cursor-pointer hover:text-slate-600 transition-colors py-2">
+            <span class="expand-indicator">
+                <i data-lucide="chevron-up" class="w-5 h-5"></i>
+            </span>
+            <span id="expand-text">Ver detalles del seguimiento</span>
+        </div>
+
+        <!-- Expandable Content -->
+        <div class="drawer-content">
+            
+            <button id="btn-reporte" onclick="descargarReporteFinal()" class="hidden w-full btn-primary text-white py-5 rounded-[24px] font-black text-sm uppercase tracking-[0.12em] items-center justify-center gap-3 mb-6 shadow-xl">
+                <i data-lucide="file-check" class="w-5 h-5"></i>
+                Descargar Reporte Final
+            </button>
+
+            <div class="bg-gradient-to-br from-slate-50 to-slate-100/50 rounded-[28px] p-6 border-2 border-slate-200/50">
+                <div class="flex items-center gap-2 mb-5">
+                    <i data-lucide="activity" class="w-4 h-4 text-slate-600"></i>
+                    <h4 class="text-xs font-black text-slate-700 uppercase tracking-[0.1em]">Registro de Actividad</h4>
+                </div>
+                
+                <div class="max-h-[50vh] overflow-y-auto">
+                    <div class="timeline-container">
+                        <div class="timeline-line"></div>
+                        <div id="event-log">
+                            <!-- Events will be added here -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Report Problem Link -->
+            <a href="#" id="report-link" class="flex items-center justify-center gap-2 mt-5 text-slate-500 hover:text-red-600 text-sm font-semibold transition-colors group">
+                <i data-lucide="alert-circle" class="w-4 h-4 group-hover:animate-pulse"></i>
+                <span>Reportar problema con el móvil</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- Center View Button (after drawer for CSS sibling selector) -->
+    <button id="center-btn" class="center-btn" title="Centrar en móvil">
+        <div class="icon-wrapper">
+            <i data-lucide="navigation" class="w-6 h-6"></i>
+        </div>
+    </button>
+
+    <script>
+        lucide.createIcons();
+        const { jsPDF } = window.jspdf;
+        let logs = [];
+        let eventCounter = 0;
+        
+        const posGrua = [-34.8943, -56.1661]; 
+        const posCliente = [-34.9056, -56.1364];
+        const timeNow = () => new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+
+        // Center view button
+        document.getElementById('center-btn').addEventListener('click', () => {
+            const gruaPos = mGrua.getLatLng();
+            
+            // Si el drawer está expandido, ajustar el centro para que el camión quede más visible
+            if (drawer.classList.contains('expanded')) {
+                // Calcular offset: mover el centro hacia abajo (restar latitud)
+                const drawerHeightPercent = 0.9; // 90vh
+                const offsetPercent = drawerHeightPercent / 2; // Mover el centro hacia abajo
+                
+                // Obtener los bounds del mapa
+                const mapBounds = map.getBounds();
+                const latDiff = mapBounds.getNorth() - mapBounds.getSouth();
+                
+                // Calcular nueva latitud (más al sur para que el camión quede visible arriba)
+                const offsetLat = latDiff * offsetPercent * 0.5;
+                const adjustedPos = [gruaPos.lat - offsetLat, gruaPos.lng];
+                
+                map.flyTo(adjustedPos, 15, {
+                    duration: 1,
+                    easeLinearity: 0.5
+                });
+            } else {
+                // Drawer cerrado, centrar normal
+                map.flyTo(gruaPos, 15, {
+                    duration: 1,
+                    easeLinearity: 0.5
+                });
+            }
+        });
+
+        // Report problem link
+        document.getElementById('report-link').addEventListener('click', (e) => {
+            e.preventDefault();
+            alert('Función de reporte de problemas.\n\nAquí podrías:\n- Abrir un formulario de reporte\n- Enviar un WhatsApp al soporte\n- Llamar a un número de emergencia\n- Abrir un chat de ayuda');
+        });
+
+        // Drawer functionality
+        const drawer = document.getElementById('drawer');
+        const dragHandle = document.getElementById('drag-handle');
+        const expandIndicator = document.getElementById('expand-indicator');
+        const expandText = document.getElementById('expand-text');
+        let startY = 0;
+        let currentY = 0;
+        let isDragging = false;
+
+        function toggleDrawer() {
+            drawer.classList.toggle('expanded');
+            if (drawer.classList.contains('expanded')) {
+                expandText.textContent = 'Ocultar detalles';
+            } else {
+                expandText.textContent = 'Ver detalles del seguimiento';
+            }
+            updateCenterButtonPosition();
+            lucide.createIcons();
+        }
+
+        function updateCenterButtonPosition() {
+            const centerBtn = document.getElementById('center-btn');
+            const drawerHeight = drawer.classList.contains('expanded') ? 
+                window.innerHeight * 0.9 : 200;
+            // Cuando está expandido, agregar más margen (80px en lugar de 20px)
+            const margin = drawer.classList.contains('expanded') ? 80 : 20;
+            // Mantener el botón siempre sobre el drawer, pero nunca más arriba que 60vh
+            const maxBottom = window.innerHeight * 0.6;
+            const calculatedBottom = drawerHeight + margin;
+            centerBtn.style.bottom = `${Math.min(calculatedBottom, maxBottom)}px`;
+        }
+
+        dragHandle.addEventListener('click', toggleDrawer);
+        expandIndicator.addEventListener('click', toggleDrawer);
+        
+        // Touch/Mouse drag support
+        dragHandle.addEventListener('mousedown', (e) => {
+            isDragging = true;
+            startY = e.clientY;
+        });
+
+        dragHandle.addEventListener('touchstart', (e) => {
+            isDragging = true;
+            startY = e.touches[0].clientY;
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            currentY = e.clientY - startY;
+        });
+
+        document.addEventListener('touchmove', (e) => {
+            if (!isDragging) return;
+            currentY = e.touches[0].clientY - startY;
+        });
+
+        document.addEventListener('mouseup', () => {
+            if (!isDragging) return;
+            isDragging = false;
+            
+            if (Math.abs(currentY) > 50) {
+                if (currentY < 0 && !drawer.classList.contains('expanded')) {
+                    toggleDrawer();
+                } else if (currentY > 0 && drawer.classList.contains('expanded')) {
+                    toggleDrawer();
+                }
+            }
+            currentY = 0;
+        });
+
+        document.addEventListener('touchend', () => {
+            if (!isDragging) return;
+            isDragging = false;
+            
+            if (Math.abs(currentY) > 50) {
+                if (currentY < 0 && !drawer.classList.contains('expanded')) {
+                    toggleDrawer();
+                } else if (currentY > 0 && drawer.classList.contains('expanded')) {
+                    toggleDrawer();
+                }
+            }
+            currentY = 0;
+        });
+
+        const map = L.map('map', { 
+            zoomControl: false, 
+            attributionControl: false, 
+            preferCanvas: true 
+        }).setView(posGrua, 14);
+        
+        // Using OpenStreetMap standard tiles with vibrant colors
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            className: 'map-tiles',
+            maxZoom: 19
+        }).addTo(map);
+
+        const gruaIconHTML = `
+            <div id="grua-marker" class="relative" style="animation: float 3s ease-in-out infinite;">
+                <svg viewBox="0 0 48 48" width="72" height="72" fill="none" xmlns="http://www.w3.org/2000/svg" style="filter: drop-shadow(0 6px 16px rgba(0,0,0,0.4));">
+                    <!-- Flatbed/slide platform -->
+                    <rect x="8" y="22" width="28" height="3" rx="1" fill="#3B82F6"/>
+                    <rect x="10" y="20" width="24" height="2" rx="1" fill="#60A5FA"/>
+                    
+                    <!-- Truck cabin -->
+                    <path d="M8 16C8 14.8954 8.89543 14 10 14H16C17.1046 14 18 14.8954 18 16V22H8V16Z" fill="#1E40AF" stroke="#1E3A8A" stroke-width="1"/>
+                    <rect x="9" y="15" width="2" height="3" rx="0.5" fill="#DBEAFE"/>
+                    <rect x="13" y="15" width="2" height="3" rx="0.5" fill="#DBEAFE"/>
+                    
+                    <!-- Hydraulic system -->
+                    <line x1="20" y1="25" x2="20" y2="20" stroke="#64748B" stroke-width="2" stroke-linecap="round"/>
+                    <circle cx="20" cy="19" r="2" fill="#94A3B8" stroke="#64748B" stroke-width="1"/>
+                    
+                    <!-- Front wheels -->
+                    <circle cx="13" cy="26" r="3.5" fill="#1E293B" stroke="#0F172A" stroke-width="1"/>
+                    <circle cx="13" cy="26" r="2" fill="#475569"/>
+                    
+                    <!-- Rear wheels (dual) -->
+                    <circle cx="30" cy="26" r="3.5" fill="#1E293B" stroke="#0F172A" stroke-width="1"/>
+                    <circle cx="30" cy="26" r="2" fill="#475569"/>
+                    <circle cx="34" cy="26" r="3.5" fill="#1E293B" stroke="#0F172A" stroke-width="1"/>
+                    <circle cx="34" cy="26" r="2" fill="#475569"/>
+                </svg>
+            </div>`;
+
+        const clienteIconHTML = `
+            <div class="relative">
+                <svg viewBox="0 0 48 48" width="72" height="72" fill="none" xmlns="http://www.w3.org/2000/svg" style="filter: drop-shadow(0 6px 16px rgba(0,0,0,0.4));">
+                    <!-- Car body -->
+                    <path d="M10 24H38V30C38 31.1046 37.1046 32 36 32H12C10.8954 32 10 31.1046 10 30V24Z" fill="#EF4444" stroke="#DC2626" stroke-width="1"/>
+                    
+                    <!-- Car roof -->
+                    <path d="M14 24L16 18C16.5 16.5 17.5 16 19 16H29C30.5 16 31.5 16.5 32 18L34 24H14Z" fill="#DC2626" stroke="#B91C1C" stroke-width="1"/>
+                    
+                    <!-- Windows -->
+                    <path d="M17 19L18 21H22L23 19H17Z" fill="#FEE2E2"/>
+                    <path d="M25 19L26 21H30L31 19H25Z" fill="#FEE2E2"/>
+                    
+                    <!-- Wheels -->
+                    <circle cx="16" cy="32" r="4" fill="#1E293B" stroke="#0F172A" stroke-width="1"/>
+                    <circle cx="16" cy="32" r="2.5" fill="#475569"/>
+                    <circle cx="32" cy="32" r="4" fill="#1E293B" stroke="#0F172A" stroke-width="1"/>
+                    <circle cx="32" cy="32" r="2.5" fill="#475569"/>
+                    
+                    <!-- Warning symbol (broken) -->
+                    <circle cx="24" cy="24" r="6" fill="#FEF3C7" stroke="#F59E0B" stroke-width="2"/>
+                    <path d="M24 21V25M24 27V27.5" stroke="#F59E0B" stroke-width="2.5" stroke-linecap="round"/>
+                </svg>
+            </div>`;
+
+        const mGrua = L.marker(posGrua, { 
+            icon: L.divIcon({ 
+                html: gruaIconHTML, 
+                className: '', 
+                iconSize: [72, 72], 
+                iconAnchor: [36, 36] 
+            }) 
+        }).addTo(map);
+        
+        L.marker(posCliente, { 
+            icon: L.divIcon({ 
+                html: clienteIconHTML, 
+                className: '',
+                iconSize: [72, 72],
+                iconAnchor: [36, 36]
+            }) 
+        }).addTo(map);
+
+        const router = L.Routing.control({
+            waypoints: [L.latLng(posGrua), L.latLng(posCliente)],
+            lineOptions: { 
+                styles: [{ 
+                    color: '#3b82f6', 
+                    weight: 7, 
+                    opacity: 0.8,
+                    dashArray: '0, 12',
+                    lineCap: 'round'
+                }] 
+            },
+            createMarker: () => null,
+            addWaypoints: false
+        }).addTo(map);
+
+        function logEvento(texto, tipo = 'pasado') {
+            const hora = timeNow();
+            logs.push({ evento: texto, hora: hora });
+            const container = document.getElementById('event-log');
+            
+            let colorClass = 'bg-blue-600';
+            let ringClass = 'ring-4 ring-blue-100';
+            let shadowClass = '';
+            
+            if (tipo === 'actual') {
+                colorClass = 'bg-gradient-to-br from-orange-500 to-orange-600';
+                ringClass = 'ring-4 ring-orange-100';
+                shadowClass = 'shadow-lg shadow-orange-500/30';
+            } else if (tipo === 'exito') {
+                colorClass = 'bg-gradient-to-br from-emerald-500 to-emerald-600';
+                ringClass = 'ring-4 ring-emerald-100';
+                shadowClass = 'shadow-lg shadow-emerald-500/30';
+            }
+
+            const dotClass = tipo === 'actual' ? 'timeline-dot active' : 'timeline-dot';
+            
+            const html = `
+                <div class="timeline-event event-item" style="animation-delay: ${eventCounter * 0.05}s">
+                    <div class="timeline-dot-wrapper">
+                        <div class="w-4 h-4 rounded-full ${colorClass} ${ringClass} ${shadowClass} ${dotClass}"></div>
+                    </div>
+                    <div class="space-y-1.5">
+                        <p class="text-slate-900 text-sm font-bold leading-tight tracking-tight">${texto}</p>
+                        <p class="text-slate-400 text-[11px] font-semibold mono flex items-center gap-1.5">
+                            <i data-lucide="clock" class="w-3 h-3"></i>
+                            ${hora} hs
+                        </p>
+                    </div>
+                </div>`;
+            
+            container.insertAdjacentHTML('afterbegin', html);
+            lucide.createIcons();
+            eventCounter++;
+        }
+
+        function updateStatus(label, text, subtext, labelColor) {
+            document.getElementById('status-label').innerText = label;
+            document.getElementById('status-label').className = `text-[10px] font-black ${labelColor} uppercase tracking-[0.15em] mono`;
+            document.getElementById('eta-text').innerText = text;
+            document.getElementById('eta-subtext').innerText = subtext;
+        }
+
+        logEvento("Móvil asignado", 'pasado');
+
+        router.on('routesfound', function(e) {
+            const coords = e.routes[0].coordinates;
+            let i = 0;
+            const steps = 2;
+            const interval = 60000 / (coords.length / steps);
+
+            function move() {
+                if (i < coords.length) {
+                    mGrua.setLatLng([coords[i].lat, coords[i].lng]);
+                    if (i % 25 === 0) map.panTo([coords[i].lat, coords[i].lng], { animate: true, duration: 0.5 });
+                    
+                    const distanceLeft = coords.length - i;
+                    const etaMinutes = Math.ceil((distanceLeft / steps) * (interval / 60000));
+                    updateStatus(
+                        'En camino',
+                        'Móvil en desplazamiento',
+                        `Llegada estimada: ~${etaMinutes} min`,
+                        'text-blue-600'
+                    );
+                    
+                    i += steps; 
+                    setTimeout(move, interval);
+                } else { 
+                    faseTrabajando(); 
+                }
+            }
+            
+            setTimeout(() => { 
+                logEvento("Unidad iniciando desplazamiento", 'actual');
+                move(); 
+            }, 1500);
+        });
+
+        function faseTrabajando() {
+            logEvento("Móvil arribado al destino", 'pasado');
+            setTimeout(() => { 
+                logEvento("Proceso de auxilio en curso", 'actual'); 
+            }, 1000);
+            
+            const gruaMarker = document.getElementById('grua-marker');
+            
+            // Change truck color to green
+            const truckSvg = gruaMarker.querySelector('svg');
+            const cabina = truckSvg.querySelector('path');
+            const plataformas = truckSvg.querySelectorAll('rect');
+            cabina.setAttribute('fill', '#059669');
+            cabina.setAttribute('stroke', '#047857');
+            plataformas[0].setAttribute('fill', '#10B981');
+            plataformas[1].setAttribute('fill', '#34D399');
+            
+            updateStatus(
+                'En servicio',
+                'Asistencia en progreso',
+                'Operario trabajando en el vehículo',
+                'text-orange-600'
+            );
+            
+            setTimeout(() => { finalizarServicio(); }, 20000); 
+        }
+
+        function finalizarServicio() {
+            logEvento("Servicio completado exitosamente", 'exito');
+            
+            updateStatus(
+                'Finalizado',
+                'Servicio Completado',
+                'Reporte disponible para descarga',
+                'text-emerald-600'
+            );
+            
+            document.getElementById('ping').classList.remove('animate-ping');
+            document.getElementById('dot').className = 'relative inline-flex rounded-full h-3 w-3 bg-emerald-600 shadow-lg shadow-emerald-600/50';
+            
+            const btn = document.getElementById('btn-reporte');
+            btn.classList.remove('hidden');
+            btn.classList.add('flex');
+            lucide.createIcons();
+        }
+
+        async function descargarReporteFinal() {
+            const btn = document.getElementById('btn-reporte');
+            const originalHTML = btn.innerHTML;
+            btn.innerHTML = `
+                <svg class="animate-spin h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                <span>Generando PDF...</span>
+            `;
+            btn.disabled = true;
+            
+            await new Promise(resolve => setTimeout(resolve, 500));
+            
+            const canvas = await html2canvas(document.getElementById('map'), { 
+                useCORS: true, 
+                ignoreElements: (el) => el.classList.contains('ui-container') || el.classList.contains('bottom-drawer'),
+                scale: 2
+            });
+            
+            const doc = new jsPDF();
+            
+            // Header
+            doc.setFillColor(15, 23, 42);
+            doc.rect(0, 0, 210, 35, 'F');
+            
+            doc.setTextColor(255, 255, 255);
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(22);
+            doc.text("REPORTE DE ASISTENCIA", 20, 15);
+            
+            doc.setFontSize(9);
+            doc.setFont("helvetica", "normal");
+            doc.text(`Unidad #42 • Operador: Carlos Gutiérrez • Fecha: ${new Date().toLocaleDateString('es-ES', { day: '2-digit', month: 'long', year: 'numeric' })}`, 20, 25);
+            
+            // Map section
+            const cropWidth = canvas.width;
+            const cropHeight = canvas.width * 0.5;
+            const sourceY = (canvas.height - cropHeight) / 2;
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = cropWidth; 
+            tempCanvas.height = cropHeight;
+            const ctx = tempCanvas.getContext('2d');
+            ctx.drawImage(canvas, 0, sourceY, cropWidth, cropHeight, 0, 0, cropWidth, cropHeight);
+            
+            doc.addImage(tempCanvas.toDataURL('image/png'), 'PNG', 15, 45, 180, 90);
+            
+            // Timeline section
+            let currentY = 145;
+            doc.setDrawColor(226, 232, 240);
+            doc.setLineWidth(0.5);
+            doc.line(15, currentY, 195, currentY);
+            
+            currentY += 8;
+            doc.setTextColor(15, 23, 42);
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(11);
+            doc.text("CRONOLOGÍA DEL SERVICIO", 20, currentY);
+            
+            currentY += 8;
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(9);
+            doc.setTextColor(71, 85, 105);
+            
+            [...logs].reverse().forEach(log => { 
+                if (currentY > 270) return;
+                doc.setFillColor(59, 130, 246);
+                doc.circle(17, currentY - 1.5, 1.2, 'F');
+                doc.text(`${log.hora}  —  ${log.evento}`, 23, currentY);
+                currentY += 7;
+            });
+            
+            // Footer
+            doc.setFontSize(7);
+            doc.setTextColor(148, 163, 184);
+            doc.text('Documento generado automáticamente por Pro Tracking System', 105, 290, { align: 'center' });
+            
+            doc.save(`Reporte_Servicio_42_${new Date().getTime()}.pdf`);
+            
+            btn.innerHTML = originalHTML;
+            btn.disabled = false;
+            lucide.createIcons();
+        }
+    </script>
+</body>
+</html>
