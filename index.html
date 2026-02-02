@@ -184,27 +184,6 @@
             transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
         }
         
-        .phone-btn {
-            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
-            box-shadow: 
-                0 8px 20px rgba(37, 99, 235, 0.3),
-                0 2px 8px rgba(37, 99, 235, 0.2),
-                inset 0 1px 0 rgba(255, 255, 255, 0.2);
-            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-        }
-        
-        .phone-btn:hover {
-            transform: translateY(-2px);
-            box-shadow: 
-                0 12px 28px rgba(37, 99, 235, 0.35),
-                0 4px 12px rgba(37, 99, 235, 0.25),
-                inset 0 1px 0 rgba(255, 255, 255, 0.3);
-        }
-        
-        .phone-btn:active {
-            transform: scale(0.92);
-        }
-        
         .timeline-dot {
             transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
         }
@@ -278,7 +257,7 @@
         .bottom-drawer.expanded .drawer-content {
             max-height: 70vh;
             opacity: 1;
-            overflow-y: auto;
+            overflow-y: visible;
         }
 
         /* Timeline styles */
@@ -324,58 +303,43 @@
             transform: rotate(180deg);
         }
         
-        /* Center View Button */
-        .center-btn {
-            position: fixed;
-            right: 12px;
-            bottom: 240px;
-            z-index: 2500;
+        /* Center View Button in Drawer */
+        .center-btn-drawer {
             width: 48px;
             height: 48px;
-            background: rgba(255, 255, 255, 0.55);
-            backdrop-filter: blur(40px) saturate(1.8);
-            border: 2px solid rgba(255, 255, 255, 0.4);
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
             box-shadow: 
-                0 8px 24px rgba(0, 0, 0, 0.15),
-                0 4px 12px rgba(0, 0, 0, 0.1),
-                inset 0 1px 0 rgba(255, 255, 255, 0.8);
-            border-radius: 50%;
+                0 8px 20px rgba(37, 99, 235, 0.3),
+                0 2px 8px rgba(37, 99, 235, 0.2),
+                inset 0 1px 0 rgba(255, 255, 255, 0.2);
+            border-radius: 18px;
             display: flex;
             align-items: center;
             justify-content: center;
             cursor: pointer;
-            transition: bottom 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-            pointer-events: auto;
-            animation: slideIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.4s backwards;
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            color: white;
+            border: none;
         }
         
         @media (min-width: 640px) {
-            .center-btn {
-                right: 20px;
+            .center-btn-drawer {
                 width: 56px;
                 height: 56px;
+                border-radius: 22px;
             }
         }
         
-        .center-btn:hover {
-            transform: scale(1.05);
+        .center-btn-drawer:hover {
+            transform: translateY(-2px);
             box-shadow: 
-                0 12px 32px rgba(0, 0, 0, 0.18),
-                0 6px 16px rgba(0, 0, 0, 0.12),
-                inset 0 1px 0 rgba(255, 255, 255, 0.9);
+                0 12px 28px rgba(37, 99, 235, 0.35),
+                0 4px 12px rgba(37, 99, 235, 0.25),
+                inset 0 1px 0 rgba(255, 255, 255, 0.3);
         }
         
-        .center-btn:active {
-            transform: scale(0.95);
-        }
-        
-        .center-btn .icon-wrapper {
-            color: #3b82f6;
-            transition: transform 0.3s ease;
-        }
-        
-        .center-btn:hover .icon-wrapper {
-            transform: rotate(90deg);
+        .center-btn-drawer:active {
+            transform: scale(0.92);
         }
     </style>
 </head>
@@ -384,7 +348,7 @@
     <div id="map"></div>
 
     <div class="ui-container">
-        <header class="interactive glass-panel rounded-[32px] p-4 sm:p-6 mt-2 transition-all duration-500 header-glow animate-slide-in" style="max-width: 100%; width: 100%;">
+        <header class="interactive glass-panel rounded-[32px] p-4 sm:p-6 mt-2 transition-all duration-500 header-glow animate-slide-in" style="max-width: max-content; width: auto;">
             <div class="flex flex-col gap-3">
                 <div class="flex items-center gap-3">
                     <span class="relative flex h-3 w-3 shrink-0">
@@ -429,10 +393,16 @@
                     <span class="mono">STP-1234</span>
                 </p>
             </div>
-            <a href="tel:*" class="phone-btn w-12 h-12 sm:w-16 sm:h-16 rounded-[18px] sm:rounded-[22px] flex items-center justify-center text-white shrink-0">
-                <i data-lucide="phone" class="w-5 h-5 sm:w-7 sm:h-7 fill-current"></i>
-            </a>
+            <button id="center-btn" class="center-btn-drawer shrink-0" title="Centrar en móvil">
+                <i data-lucide="locate-fixed" class="w-5 h-5 sm:w-6 sm:h-6"></i>
+            </button>
         </div>
+
+        <!-- Download Report Button (Always Visible) -->
+        <button id="btn-reporte" onclick="descargarReporteFinal()" class="hidden w-full btn-primary text-white py-5 rounded-[24px] font-black text-sm uppercase tracking-[0.12em] items-center justify-center gap-3 mb-4 shadow-xl">
+            <i data-lucide="file-check" class="w-5 h-5"></i>
+            Descargar Reporte Final
+        </button>
 
         <!-- Expand Indicator -->
         <div id="expand-indicator" class="flex items-center justify-center gap-2 mb-4 text-slate-400 text-xs font-semibold cursor-pointer hover:text-slate-600 transition-colors py-2">
@@ -445,11 +415,6 @@
         <!-- Expandable Content -->
         <div class="drawer-content">
             
-            <button id="btn-reporte" onclick="descargarReporteFinal()" class="hidden w-full btn-primary text-white py-5 rounded-[24px] font-black text-sm uppercase tracking-[0.12em] items-center justify-center gap-3 mb-6 shadow-xl">
-                <i data-lucide="file-check" class="w-5 h-5"></i>
-                Descargar Reporte Final
-            </button>
-
             <div class="bg-gradient-to-br from-slate-50 to-slate-100/50 rounded-[28px] p-6 border-2 border-slate-200/50">
                 <div class="flex items-center gap-2 mb-5">
                     <i data-lucide="activity" class="w-4 h-4 text-slate-600"></i>
@@ -474,13 +439,6 @@
         </div>
     </div>
 
-    <!-- Center View Button (after drawer for CSS sibling selector) -->
-    <button id="center-btn" class="center-btn" title="Centrar en móvil">
-        <div class="icon-wrapper">
-            <i data-lucide="navigation" class="w-6 h-6"></i>
-        </div>
-    </button>
-
     <script>
         lucide.createIcons();
         const { jsPDF } = window.jspdf;
@@ -494,32 +452,10 @@
         // Center view button
         document.getElementById('center-btn').addEventListener('click', () => {
             const gruaPos = mGrua.getLatLng();
-            
-            // Si el drawer está expandido, ajustar el centro para que el camión quede más visible
-            if (drawer.classList.contains('expanded')) {
-                // Calcular offset: mover el centro hacia abajo (restar latitud)
-                const drawerHeightPercent = 0.9; // 90vh
-                const offsetPercent = drawerHeightPercent / 2; // Mover el centro hacia abajo
-                
-                // Obtener los bounds del mapa
-                const mapBounds = map.getBounds();
-                const latDiff = mapBounds.getNorth() - mapBounds.getSouth();
-                
-                // Calcular nueva latitud (más al sur para que el camión quede visible arriba)
-                const offsetLat = latDiff * offsetPercent * 0.5;
-                const adjustedPos = [gruaPos.lat - offsetLat, gruaPos.lng];
-                
-                map.flyTo(adjustedPos, 15, {
-                    duration: 1,
-                    easeLinearity: 0.5
-                });
-            } else {
-                // Drawer cerrado, centrar normal
-                map.flyTo(gruaPos, 15, {
-                    duration: 1,
-                    easeLinearity: 0.5
-                });
-            }
+            map.flyTo(gruaPos, 15, {
+                duration: 1,
+                easeLinearity: 0.5
+            });
         });
 
         // Report problem link
@@ -544,20 +480,11 @@
             } else {
                 expandText.textContent = 'Ver detalles del seguimiento';
             }
-            updateCenterButtonPosition();
             lucide.createIcons();
         }
 
         function updateCenterButtonPosition() {
-            const centerBtn = document.getElementById('center-btn');
-            const drawerHeight = drawer.classList.contains('expanded') ? 
-                window.innerHeight * 0.9 : 200;
-            // Cuando está expandido, agregar más margen (80px en lugar de 20px)
-            const margin = drawer.classList.contains('expanded') ? 80 : 20;
-            // Mantener el botón siempre sobre el drawer, pero nunca más arriba que 60vh
-            const maxBottom = window.innerHeight * 0.6;
-            const calculatedBottom = drawerHeight + margin;
-            centerBtn.style.bottom = `${Math.min(calculatedBottom, maxBottom)}px`;
+            // Function no longer needed - kept for compatibility
         }
 
         dragHandle.addEventListener('click', toggleDrawer);
@@ -832,9 +759,23 @@
             document.getElementById('ping').classList.remove('animate-ping');
             document.getElementById('dot').className = 'relative inline-flex rounded-full h-3 w-3 bg-emerald-600 shadow-lg shadow-emerald-600/50';
             
+            // Ocultar la tarjeta del conductor
+            const driverCard = document.querySelector('.driver-card');
+            driverCard.style.display = 'none';
+            
+            // Mostrar el botón de reporte
             const btn = document.getElementById('btn-reporte');
             btn.classList.remove('hidden');
             btn.classList.add('flex');
+            
+            // Expandir automáticamente el drawer
+            const drawer = document.getElementById('drawer');
+            const expandText = document.getElementById('expand-text');
+            if (!drawer.classList.contains('expanded')) {
+                drawer.classList.add('expanded');
+                expandText.textContent = 'Ocultar detalles';
+            }
+            
             lucide.createIcons();
         }
 
